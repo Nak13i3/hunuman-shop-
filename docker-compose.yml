@@ -1,0 +1,55 @@
+# Hanuman Beverage shop. Service and volume names start with "shop-" so this stack can
+# live next to other Docker projects (even inside the same compose project) without clashing.
+name: hanuman_shop
+
+services:
+  shop-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hanuman
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hanuman}
+      POSTGRES_DB: hanuman
+    volumes:
+      - shop_pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${DB_PORT:-8252}:5432"   # lets Navicat connect: localhost:${DB_PORT}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hanuman -d hanuman"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  shop-backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      shop-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://hanuman:${POSTGRES_PASSWORD:-hanuman}@shop-db:5432/hanuman
+      JWT_SECRET: ${JWT_SECRET:?Copy .env.example to .env and set JWT_SECRET}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@hanuman.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Copy .env.example to .env and set ADMIN_PASSWORD}
+      MIN_AGE: ${MIN_AGE:-18}
+      SEED_DEMO: ${SEED_DEMO:-false}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 15s
+
+  shop-frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      shop-backend:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8080}:80"
+
+volumes:
+  shop_pgdata:
