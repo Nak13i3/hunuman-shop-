@@ -1,3 +1,4 @@
+import express from 'express';
 import { Router } from 'express';
 import { adminRequired, authOptional, authRequired, checkPassword, hashPassword, makeLimiter, signToken } from './auth.js';
 import { config } from './config.js';
@@ -21,7 +22,7 @@ router.get('/health', (_req, res) => res.json({ ok: true }));
 
 router.get('/config', (_req, res) =>
   res.json({
-    min_age: config.minAge, delivery_fee_cents: config.pricing.deliveryFeeCents,
+    min_age: config.minAge, shop: config.shop, delivery_fee_cents: config.pricing.deliveryFeeCents,
     free_delivery_over_cents: config.pricing.freeOverCents,
   }),
 );
@@ -32,7 +33,7 @@ router.get('/categories', async (_req, res) => {
 });
 
 const PRODUCT_COLS = `p.id, p.category_id, c.name AS category, p.name, p.description, p.size,
-  p.price_cents, p.stock, p.color, p.kind, p.active, p.alcohol`;
+  p.price_cents, p.stock, p.color, p.kind, p.active, p.alcohol, p.image_v, p.featured`;
 
 router.get('/products', async (req, res) => {
   const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 60) : '';
@@ -46,6 +47,23 @@ router.get('/products', async (req, res) => {
     [Number.isInteger(category) ? category : null, search],
   );
   res.json(rows);
+});
+
+const IMAGE_TYPES = [
+  ['image/jpeg', [0xff, 0xd8, 0xff]],
+  ['image/png', [0x89, 0x50, 0x4e, 0x47]],
+];
+function sniffImage(b) {
+  for (const [mime, sig] of IMAGE_TYPES) if (sig.every((x, i) => b[i] === x)) return mime;
+  if (b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+
+router.get('/products/:id/image', async (req, res) => {
+  const { rows } = await q('SELECT mime, data FROM product_images WHERE product_id = $1', [v.id(req.params.id, 'Product')]);
+  if (!rows[0]) throw new v.ApiError(404, 'No image');
+  res.set({ 'content-type': rows[0].mime, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
+  res.send(rows[0].data);
 });
 
 router.get('/products/:id', async (req, res) => {
@@ -235,17 +253,40 @@ function productInput(b, partial = false) {
   if (has('color')) out.color = v.color(b.color || '#0b6e4f');
   if (has('kind')) out.kind = v.oneOf(b.kind || 'bottle', 'Kind', ['bottle', 'can', 'carton']);
   if (has('active')) out.active = Boolean(b.active ?? true);
+  if (has('featured')) out.featured = Boolean(b.featured);
   if (has('alcohol')) out.alcohol = Boolean(b.alcohol);
   if (has('category_id')) out.category_id = b.category_id ? v.int(b.category_id, 'Category', { min: 1 }) : null;
   return out;
 }
 
+router.put('/admin/products/:id/image', express.raw({ type: () => true, limit: '3mb' }), async (req, res) => {
+  const id = v.id(req.params.id, 'Product');
+  const mime = Buffer.isBuffer(req.body) ? sniffImage(req.body) : null;
+  if (!mime) throw new v.ApiError(400, 'Upload a JPG, PNG or WebP image up to 3 MB');
+  const exists = await q('SELECT 1 FROM products WHERE id = $1', [id]);
+  if (!exists.rowCount) throw new v.ApiError(404, 'Product not found');
+  await q(
+    `INSERT INTO product_images (product_id, mime, data) VALUES ($1,$2,$3)
+     ON CONFLICT (product_id) DO UPDATE SET mime = EXCLUDED.mime, data = EXCLUDED.data`,
+    [id, mime, req.body],
+  );
+  await q('UPDATE products SET image_v = image_v + 1 WHERE id = $1', [id]);
+  res.json({ ok: true });
+});
+
+router.delete('/admin/products/:id/image', async (req, res) => {
+  const id = v.id(req.params.id, 'Product');
+  await q('DELETE FROM product_images WHERE product_id = $1', [id]);
+  await q('UPDATE products SET image_v = 0 WHERE id = $1', [id]);
+  res.json({ ok: true });
+});
+
 router.post('/admin/products', async (req, res) => {
   const p = productInput(req.body || {});
   const { rows } = await q(
-    `INSERT INTO products (category_id, name, description, size, price_cents, stock, color, kind, active, alcohol)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-    [p.category_id, p.name, p.description, p.size, p.price_cents, p.stock, p.color, p.kind, p.active, p.alcohol ?? false],
+    `INSERT INTO products (category_id, name, description, size, price_cents, stock, color, kind, active, alcohol, featured)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+    [p.category_id, p.name, p.description, p.size, p.price_cents, p.stock, p.color, p.kind, p.active, p.alcohol ?? false, p.featured ?? false],
   );
   res.status(201).json({ id: rows[0].id });
 });

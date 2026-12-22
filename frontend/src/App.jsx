@@ -7,11 +7,12 @@ import Checkout from './pages/Checkout.jsx';
 import Shop from './pages/Shop.jsx';
 import Track from './pages/Track.jsx';
 import { useStore } from './store.jsx';
-import { go, useRoute } from './utils.js';
+import { go, money, useRoute } from './utils.js';
 
 export default function App() {
   const route = useRoute();
-  const { totals, user } = useStore();
+  const { totals, user, cfg } = useStore();
+  const shop = cfg.shop || {};
   const inAdmin = route.startsWith('/admin');
 
   let page;
@@ -25,6 +26,16 @@ export default function App() {
 
   return (
     <>
+      {!inAdmin && (
+        <div className="topbar">
+          <div className="wrap">
+            <span>{shop.hours}</span>
+            <span>
+              Order by phone: <a href={`tel:${(shop.phone || '').replace(/\s/g, '')}`}>{shop.phone}</a>
+            </span>
+          </div>
+        </div>
+      )}
       <header className="site-header">
         <div className="wrap bar">
           <a className="brand" href="#/" aria-label="Hanuman Beverage home">
@@ -62,9 +73,28 @@ export default function App() {
       <main className={inAdmin ? 'wrap admin-wrap' : 'wrap'}>{page}</main>
       {!inAdmin && (
         <footer className="site-footer">
-          <div className="wrap">
-            <span>Hanuman Beverage Shop · student project demo</span>
-            <span>Cash on delivery or bank transfer · Free delivery over $20</span>
+          <div className="wrap foot-grid">
+            <div>
+              <b>{shop.name}</b>
+              <p>Cold drinks delivered across Phnom Penh. Cash on delivery or bank transfer.</p>
+            </div>
+            <div>
+              <b>Contact</b>
+              <p>{shop.address}</p>
+              <p><a href={`tel:${(shop.phone || '').replace(/\s/g, '')}`}>{shop.phone}</a></p>
+              {shop.email && <p><a href={`mailto:${shop.email}`}>{shop.email}</a></p>}
+              {shop.telegram && <p><a href={`https://t.me/${shop.telegram}`} target="_blank" rel="noreferrer">Telegram @{shop.telegram}</a></p>}
+            </div>
+            <div>
+              <b>Delivery</b>
+              <p>{shop.hours}</p>
+              <p>Free delivery over {money(cfg.free_delivery_over_cents)}</p>
+              <p><a href="#/track">Track your order</a></p>
+            </div>
+          </div>
+          <div className="wrap foot-legal">
+            <span>© {new Date().getFullYear()} {shop.name}</span>
+            <span>Beer is sold to customers aged 18 and over only. Please drink responsibly.</span>
           </div>
         </footer>
       )}

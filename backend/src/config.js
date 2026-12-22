@@ -13,6 +13,14 @@ export const config = {
   adminEmail: (env.ADMIN_EMAIL || 'admin@hanuman.local').toLowerCase(),
   adminPassword: must('ADMIN_PASSWORD'),
   tz: env.SHOP_TZ || 'Asia/Phnom_Penh',
+  shop: {
+    name: env.SHOP_NAME || 'Hanuman Beverage',
+    phone: env.SHOP_PHONE || '012 345 678',
+    email: env.SHOP_EMAIL || '',
+    address: env.SHOP_ADDRESS || 'Phnom Penh, Cambodia',
+    hours: env.SHOP_HOURS || 'Open daily 8:00 - 21:00',
+    telegram: env.SHOP_TELEGRAM || '',
+  },
   minAge: Number(env.MIN_AGE) || 18,
   seedDemo: env.SEED_DEMO === 'true',
   pricing: {

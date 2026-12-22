@@ -9,6 +9,25 @@ const NEXT = {
 };
 const CAN_CANCEL = ['pending', 'confirmed'];
 
+const cell = (v) => {
+  const s = String(v ?? '').replace(/^([=+\-@\t\r])/, "'$1");
+  return `"${s.replace(/"/g, '""')}"`;
+};
+
+function exportCsv(orders) {
+  const head = ['Order', 'Date', 'Status', 'Name', 'Phone', 'Address', 'Items', 'Payment', 'Total USD', 'Check ID'];
+  const rows = orders.map((o) => [
+    o.id, o.created_at, o.status, o.customer_name, o.phone, o.address,
+    o.items.map((i) => `${i.qty} x ${i.name}`).join('; '), o.payment, (o.total_cents / 100).toFixed(2), o.check_id ? 'yes' : 'no',
+  ]);
+  const csv = [head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
+  a.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
 export default function Orders({ version }) {
   const { toast } = useStore();
   const [orders, setOrders] = useState(null);
@@ -48,6 +67,7 @@ export default function Orders({ version }) {
             {STATUS[s].label} ({count(s)})
           </button>
         ))}
+        <button className="btn small ghost push" onClick={() => exportCsv(shown)} disabled={shown.length === 0}>Export CSV</button>
       </div>
       {shown.length === 0 && <div className="empty">No orders here.</div>}
       <div className="orders admin-orders">

@@ -21,6 +21,10 @@ An online shop for a drinks brand, with an admin panel. Customers browse drinks,
 | Telegram | Message for each new order and when a product's stock drops below the threshold |
 | Security | Passwords hashed with bcrypt, JWT login, admin-only routes, login rate limit, prices read from the database (never from the browser), SQL parameters everywhere |
 
+## Make it yours
+
+Set `SHOP_NAME`, `SHOP_PHONE`, `SHOP_EMAIL`, `SHOP_ADDRESS`, `SHOP_HOURS` and `SHOP_TELEGRAM` in `.env`; they appear in the top bar, footer and home page. For a real shop set `SEED_DEMO=false` on the first start, then add your drinks in Admin > Products.
+
 ## Age rules
 
 Visitors enter a birth date before the shop opens (`MIN_AGE`, default 18). Products marked **Alcohol (18+)** need a birth date at checkout, the server rejects under-age orders, and admin orders show "check ID at delivery".

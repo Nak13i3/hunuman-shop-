@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+export const photo = (p) => (p.image_v ? `/api/products/${p.id}/image?v=${p.image_v}` : '');
 export const money = (cents) => `$${((cents || 0) / 100).toFixed(2)}`;
 
 export function dateTime(iso) {

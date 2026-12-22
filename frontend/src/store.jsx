@@ -19,7 +19,7 @@ export function StoreProvider({ children }) {
   const [cart, setCart] = useState(loadCart);
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(!getToken());
-  const [cfg, setCfg] = useState({ delivery_fee_cents: 100, free_delivery_over_cents: 2000 });
+  const [cfg, setCfg] = useState({ delivery_fee_cents: 100, free_delivery_over_cents: 2000, shop: {} });
   const [toasts, setToasts] = useState([]);
 
   useEffect(() => {

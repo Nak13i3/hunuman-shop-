@@ -1,25 +1,20 @@
+import { readFile } from 'node:fs/promises';
 import { hashPassword } from './auth.js';
 import { config } from './config.js';
 import { q, tx } from './db.js';
 
-const CATEGORIES = ['Soft drinks', 'Juices & coconut', 'Tea & coffee', 'Water & energy', 'Beer'];
+const CATEGORIES = ['Beer', 'Water & energy'];
 
 // name, category, size, price (cents), stock, colour, kind, description
+// name, category index, size, price (cents), stock, colour, shape, description, photo file
 const PRODUCTS = [
-  ['Hanuman Cola', 0, '330 ml', 80, 240, '#7a1f1f', 'can', 'Classic cola, crisp and cold. Our everyday bestseller.'],
-  ['Lemon Fizz', 0, '330 ml', 80, 180, '#d9b800', 'can', 'Sparkling lemon with a clean, sharp finish.'],
-  ['Orange Sparkle', 0, '330 ml', 80, 150, '#f07a00', 'can', 'Bright orange soda made with real citrus flavour.'],
-  ['Ginger Zing', 0, '330 ml', 90, 70, '#c28a2c', 'bottle', 'Spicy ginger soda. Great with a squeeze of lime.'],
-  ['Fresh Coconut Water', 1, '500 ml', 120, 8, '#4aa37c', 'carton', 'Naturally sweet coconut water, no added sugar.'],
-  ['Sugarcane Juice', 1, '350 ml', 100, 60, '#8bc34a', 'bottle', 'Pressed sugarcane with a hint of kaffir lime.'],
-  ['Mango Nectar', 1, '1 L', 220, 35, '#f5a300', 'carton', 'Thick, sweet Cambodian mango nectar for the whole family.'],
-  ['Lychee Cooler', 1, '330 ml', 95, 0, '#e8788f', 'can', 'Floral lychee drink. Sold out, back soon.'],
-  ['Jasmine Iced Tea', 2, '500 ml', 110, 120, '#b7a14a', 'bottle', 'Lightly sweet jasmine green tea, served cold.'],
-  ['Palm Sugar Iced Coffee', 2, '250 ml', 140, 5, '#5b3a29', 'can', 'Strong coffee softened with real palm sugar.'],
-  ['Pure Mineral Water', 3, '1.5 L', 60, 400, '#2f8fd0', 'bottle', 'Still mineral water for every day.'],
-  ['Power Boost Energy', 3, '250 ml', 150, 90, '#1f2937', 'can', 'Energy drink with caffeine and B vitamins.'],
-  ['Hanuman Lager', 4, '330 ml', 100, 200, '#e0a526', 'can', 'Crisp pale lager. 18+ only.'],
-  ['Hanuman Dark', 4, '330 ml', 130, 90, '#4a2c17', 'bottle', 'Roasted dark beer. 18+ only.'],
+  ['Hanuman Black', 0, '330 ml', 110, 200, '#1c1c24', 'can', 'Hanuman Black beer in a 330 ml can. 18+ only.', 'black-can'],
+  ['Hanuman Black Bottle', 0, '330 ml', 130, 120, '#2a1a10', 'bottle', 'Hanuman Black dark beer in a 330 ml bottle. 18+ only.', 'black-bottle'],
+  ['Hanuman Premium Lager', 0, '330 ml', 110, 200, '#1d4fa3', 'can', 'Hanuman Premium Lager in a 330 ml can. 18+ only.', 'premium-can'],
+  ['Hanuman Premium Lager Bottle', 0, '330 ml', 120, 150, '#b8791f', 'bottle', 'Hanuman Premium Lager in a 330 ml bottle. 18+ only.', 'premium-bottle'],
+  ['Hanuman Zero Sugar', 0, '330 ml', 110, 120, '#d9a441', 'can', 'Hanuman Sugar Free beer in a 330 ml can. 18+ only.', 'zero-sugar'],
+  ['Hanuman Mineral Water', 1, '330 ml', 40, 400, '#2f8fd0', 'bottle', 'Natural mineral water in a 330 ml bottle.', 'water'],
+  ['King Kong Energy Drink', 1, '250 ml', 90, 150, '#2f9e44', 'can', 'King Kong energy drink in a 250 ml can.', 'king-kong'],
 ];
 
 const NAMES = ['Sokha Chan', 'Dara Kim', 'Srey Pich', 'Vireak Sao', 'Sreyneang Lim', 'Rithy Heng', 'Bopha Ly', 'Kosal Meas', 'Chenda Ouk', 'Piseth Tep'];
@@ -53,12 +48,15 @@ export async function seed() {
     const demoUser = users[0].id;
 
     const products = [];
-    for (const [name, cat, size, price, stock, color, kind, description] of PRODUCTS) {
+    for (const [name, cat, size, price, stock, color, kind, description, photo] of PRODUCTS) {
       const { rows } = await c.query(
         `INSERT INTO products (category_id, name, description, size, price_cents, stock, color, kind)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id, name, price_cents`,
         [catIds[cat], name, description, size, price, stock, color, kind],
       );
+      const img = await readFile(new URL(`../seed-images/${photo}.webp`, import.meta.url));
+      await c.query('INSERT INTO product_images (product_id, mime, data) VALUES ($1, $2, $3)', [rows[0].id, 'image/webp', img]);
+      await c.query('UPDATE products SET image_v = 1, featured = $2 WHERE id = $1', [rows[0].id, ['black-can', 'black-bottle', 'premium-can', 'premium-bottle'].includes(photo)]);
       products.push(rows[0]);
     }
 

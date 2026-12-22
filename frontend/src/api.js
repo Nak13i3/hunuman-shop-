@@ -41,6 +41,16 @@ async function request(method, path, body) {
   return data;
 }
 
+export async function uploadImage(path, file) {
+  const res = await fetch(`/api${path}`, {
+    method: 'PUT',
+    headers: { 'content-type': file.type || 'application/octet-stream', authorization: `Bearer ${getToken()}` },
+    body: file,
+  }).catch(() => { throw new Error('Cannot reach the server. Check your connection.'); });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || (res.status === 413 ? 'Image is too large (max 3 MB)' : `Upload failed (${res.status})`));
+}
+
 export const api = {
   get: (p) => request('GET', p),
   post: (p, b) => request('POST', p, b ?? {}),

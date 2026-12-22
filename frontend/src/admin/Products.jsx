@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { api } from '../api.js';
+import { api, uploadImage } from '../api.js';
 import Bottle from '../components/Bottle.jsx';
 import Modal from '../components/Modal.jsx';
 import { useStore } from '../store.jsx';
-import { money } from '../utils.js';
+import { money, photo } from '../utils.js';
 
-const EMPTY = { name: '', description: '', size: '', price: '', stock: '', color: '#0b6e4f', kind: 'bottle', category_id: '', active: true, alcohol: false };
+const EMPTY = { name: '', description: '', size: '', price: '', stock: '', color: '#0b6e4f', kind: 'bottle', category_id: '', active: true, alcohol: false, featured: false };
 
 function ProductForm({ product, cats, onSaved, onClose, onNewCategory }) {
   const { toast } = useStore();
@@ -16,6 +16,8 @@ function ProductForm({ product, cats, onSaved, onClose, onNewCategory }) {
   );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState(null);
+  const [removePhoto, setRemovePhoto] = useState(false);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
   async function submit(e) {
@@ -25,12 +27,15 @@ function ProductForm({ product, cats, onSaved, onClose, onNewCategory }) {
     if (!Number.isFinite(dollars) || dollars < 0) return setError('Price must be a number like 1.20');
     setBusy(true);
     const body = {
-      name: f.name, description: f.description, size: f.size, color: f.color, kind: f.kind, active: f.active, alcohol: f.alcohol,
+      name: f.name, description: f.description, size: f.size, color: f.color, kind: f.kind, active: f.active, alcohol: f.alcohol, featured: f.featured,
       price_cents: Math.round(dollars * 100), stock: Number(f.stock), category_id: f.category_id ? Number(f.category_id) : null,
     };
     try {
-      if (product) await api.put(`/admin/products/${product.id}`, body);
-      else await api.post('/admin/products', body);
+      let id = product?.id;
+      if (product) await api.put(`/admin/products/${id}`, body);
+      else id = (await api.post('/admin/products', body)).id;
+      if (file) await uploadImage(`/admin/products/${id}/image`, file);
+      else if (removePhoto) await api.del(`/admin/products/${id}/image`);
       toast(product ? 'Product updated' : 'Product added');
       onSaved();
     } catch (err) {
@@ -72,9 +77,20 @@ function ProductForm({ product, cats, onSaved, onClose, onNewCategory }) {
             <Bottle color={f.color} kind={f.kind} size={28} />
           </div>
         </label>
+        <label className="span2">
+          Photo (JPG, PNG or WebP, up to 3 MB)
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { setFile(e.target.files[0] || null); setRemovePhoto(false); }} />
+          {product?.image_v > 0 && !file && (
+            <span className="row tight">
+              <img className="photo-mini" src={photo(product)} alt="" />
+              <button type="button" className="btn small ghost" onClick={() => setRemovePhoto((r) => !r)}>{removePhoto ? 'Keep photo' : 'Remove photo'}</button>
+            </span>
+          )}
+        </label>
         <label className="span2">Description<textarea value={f.description} onChange={set('description')} rows={3} maxLength={500} /></label>
         <label className="radio span2"><input type="checkbox" checked={f.active} onChange={set('active')} /> Visible in the shop</label>
         <label className="radio span2"><input type="checkbox" checked={f.alcohol} onChange={set('alcohol')} /> Alcohol (18+)</label>
+        <label className="radio span2"><input type="checkbox" checked={f.featured} onChange={set('featured')} /> Show on the home page banner (best with a transparent photo)</label>
         {error && <div className="alert bad span2" role="alert">{error}</div>}
         <div className="span2 actions end">
           <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
@@ -178,7 +194,7 @@ export default function Products({ version }) {
           <tbody>
             {shown.map((p) => (
               <tr key={p.id} className={p.active ? '' : 'off'}>
-                <td><div className="mini" style={{ background: `${p.color}1f` }}><Bottle color={p.color} kind={p.kind} size={26} /></div></td>
+                <td><div className="mini" style={{ background: p.image_v ? '#fff' : `${p.color}1f` }}>{p.image_v ? <img className="photo" src={photo(p)} alt="" /> : <Bottle color={p.color} kind={p.kind} size={26} />}</div></td>
                 <td><b>{p.name}</b><div className="muted">{p.size}</div></td>
                 <td>{p.category || '—'}</td>
                 <td>{money(p.price_cents)}</td>
